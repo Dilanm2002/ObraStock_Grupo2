@@ -36,32 +36,33 @@ class AnalizadorTexto(
         val media = imagen.image ?: run { imagen.close(); return }
         val entrada = InputImage.fromMediaImage(media, imagen.imageInfo.rotationDegrees)
         reconocedor.process(entrada)
-            .addOnSuccessListener(ejecutor) { texto -> alReconocer(lineasPorFila(texto)) }
+            .addOnSuccessListener(ejecutor) { texto -> alReconocer(ordenarPorFilas(texto)) }
             .addOnCompleteListener(ejecutor) { imagen.close() }
     }
 
     fun cerrar() = reconocedor.close()
+}
 
-    /**
-     * ML Kit agrupa el texto en bloques; en una factura "VALOR TOTAL" y "486,50" suelen
-     * quedar en bloques distintos de la misma fila. Se reconstruyen filas por posición
-     * vertical para que la etiqueta y el monto queden juntos.
-     */
-    private fun lineasPorFila(texto: Text): List<String> {
-        val lineas = texto.textBlocks.flatMap { it.lines }.filter { it.boundingBox != null }
-        val filas = mutableListOf<MutableList<Text.Line>>()
-        lineas.sortedBy { it.boundingBox!!.centerY() }.forEach { linea ->
-            val caja = linea.boundingBox!!
-            val fila = filas.lastOrNull()
-            val referencia = fila?.first()?.boundingBox
-            if (fila != null && referencia != null && abs(referencia.centerY() - caja.centerY()) < caja.height() / 2) {
-                fila.add(linea)
-            } else {
-                filas.add(mutableListOf(linea))
-            }
+/**
+ * ML Kit agrupa el texto en bloques; en una factura "VALOR TOTAL" y "486,50" suelen
+ * quedar en bloques distintos de la misma fila. Se reconstruyen filas por posición
+ * vertical para que la etiqueta y el monto queden juntos.
+ * Es pública para probarla con imágenes reales en el emulador (androidTest).
+ */
+fun ordenarPorFilas(texto: Text): List<String> {
+    val lineas = texto.textBlocks.flatMap { it.lines }.filter { it.boundingBox != null }
+    val filas = mutableListOf<MutableList<Text.Line>>()
+    lineas.sortedBy { it.boundingBox!!.centerY() }.forEach { linea ->
+        val caja = linea.boundingBox!!
+        val fila = filas.lastOrNull()
+        val referencia = fila?.first()?.boundingBox
+        if (fila != null && referencia != null && abs(referencia.centerY() - caja.centerY()) < caja.height() / 2) {
+            fila.add(linea)
+        } else {
+            filas.add(mutableListOf(linea))
         }
-        return filas.map { fila -> fila.sortedBy { it.boundingBox!!.left }.joinToString(" ") { it.text } }
     }
+    return filas.map { fila -> fila.sortedBy { it.boundingBox!!.left }.joinToString(" ") { it.text } }
 }
 
 /** Lectura de códigos de barras y QR para identificar materiales empacados. */
