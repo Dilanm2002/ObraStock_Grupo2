@@ -505,6 +505,7 @@ private fun ContenidoBodega(
             is UiState.Success -> if (materiales.datos.isEmpty()) {
                 EstadoVacio(Icons.Outlined.SearchOff, "Sin resultados", "No hay materiales que coincidan con «$consulta».")
             } else {
+                val bajos = materiales.datos.count { it.stockBajo }
                 LazyColumn(
                     // Espacio inferior para que el botón + no tape la última tarjeta
                     // Las tarjetas traen su margen de 8.dp: el contenedor usa menos espacio
@@ -512,6 +513,18 @@ private fun ContenidoBodega(
                     verticalArrangement = Arrangement.spacedBy(4.dp),
                     modifier = Modifier.fillMaxSize()
                 ) {
+                    // Estado visible de un vistazo (H1): cuántos materiales hay y cuántos piden reposición
+                    item(key = "resumen", contentType = "resumen") {
+                        Text(
+                            buildString {
+                                append(if (materiales.datos.size == 1) "1 material" else "${materiales.datos.size} materiales")
+                                if (bajos > 0) append(if (bajos == 1) " · 1 con stock bajo" else " · $bajos con stock bajo")
+                            },
+                            style = MaterialTheme.typography.labelLarge,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(start = 8.dp, top = 4.dp, bottom = 2.dp)
+                        )
+                    }
                     items(
                         items = materiales.datos,
                         key = { it.material.id },       // llave estable: Compose omite filas sin cambios
@@ -564,7 +577,7 @@ fun TarjetaMaterial(
                         "Stock bajo",
                         style = MaterialTheme.typography.bodyMedium,
                         fontWeight = FontWeight.Bold,
-                        color = c.error
+                        color = c.onTertiaryContainer        // mismo ámbar que Detalle y Resumen
                     )
                 } else {
                     Text(
@@ -577,7 +590,7 @@ fun TarjetaMaterial(
             Text(
                 text = "${formatearCantidad(item.existencias)} ${item.material.unidad}",
                 style = MaterialTheme.typography.titleMedium.cifras,
-                color = if (item.stockBajo) c.error else c.onSurface
+                color = if (item.stockBajo) c.onTertiaryContainer else c.onSurface
             )
         }
     }
