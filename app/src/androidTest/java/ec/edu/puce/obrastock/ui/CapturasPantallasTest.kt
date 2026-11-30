@@ -82,6 +82,18 @@ class CapturasPantallasTest {
         LoginContent(false, "", "dilan.mena@obrastock.dev", "", "", ErroresLogin(), UiState.Idle, {}, {}, {}, {}, {}, {})
     }
 
+    @Test fun loginError() = capturar("01b_login_error") {
+        LoginContent(false, "", "dilan.mena@obrastock.dev", "clave", "", ErroresLogin(), UiState.Error("Correo o contraseña incorrectos."), {}, {}, {}, {}, {}, {})
+    }
+
+    @Test fun crearCuenta() = capturar("01c_crear_cuenta") {
+        LoginContent(true, "Dilan Mena", "dilan.mena@obrastock.dev", "", "", ErroresLogin(), UiState.Idle, {}, {}, {}, {}, {}, {})
+    }
+
+    @Test fun loginOscuro() = capturar("01d_login_oscuro", oscuro = true) {
+        LoginContent(false, "", "", "", "", ErroresLogin(), UiState.Idle, {}, {}, {}, {}, {}, {})
+    }
+
     @Test fun bodega() = capturar("02_bodega") { contenidoBodega() }
 
     @Test fun bodegaOscuro() = capturar("02b_bodega_oscuro", oscuro = true) { contenidoBodega() }
@@ -103,9 +115,10 @@ class CapturasPantallasTest {
         RegistroContent(
             state = RegistroUiState(
                 obra = obra, usuario = bodeguero, materiales = materiales,
+                proveedoresRecientes = listOf("Ferretería El Constructor", "Disensa Norte", "Kywi"),
                 formulario = FormularioRegistro(materialId = 1, tipo = TipoMovimiento.COMPRA)
             ),
-            cantidad = "40", costoTotal = "486,50", proveedor = "Ferretería El Constructor",
+            cantidad = "40", costoTotal = "486,50", proveedor = "",
             modoCamara = ModoCamara.APAGADA, deteccion = null, snackbarHostState = SnackbarHostState(),
             onAbrirCamara = {}, onCerrarCamara = {}, onLineas = {}, onCodigo = {}, onUsarFactura = {},
             onMaterialChange = {}, onTipoChange = {}, onCantidadChange = {}, onCostoChange = {},

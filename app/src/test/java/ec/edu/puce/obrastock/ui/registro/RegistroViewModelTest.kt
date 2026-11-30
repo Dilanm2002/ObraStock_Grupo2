@@ -3,6 +3,7 @@ package ec.edu.puce.obrastock.ui.registro
 import androidx.lifecycle.SavedStateHandle
 import ec.edu.puce.obrastock.domain.model.Material
 import ec.edu.puce.obrastock.domain.model.MaterialEnBodega
+import ec.edu.puce.obrastock.domain.model.MiembroObra
 import ec.edu.puce.obrastock.domain.model.Movimiento
 import ec.edu.puce.obrastock.domain.model.Obra
 import ec.edu.puce.obrastock.domain.model.PrecioReferencia
@@ -10,6 +11,7 @@ import ec.edu.puce.obrastock.domain.model.ResultadoSincronizacion
 import ec.edu.puce.obrastock.domain.model.Rol
 import ec.edu.puce.obrastock.domain.model.TipoMovimiento
 import ec.edu.puce.obrastock.domain.model.Usuario
+import ec.edu.puce.obrastock.domain.repository.AdminRepository
 import ec.edu.puce.obrastock.domain.repository.AuthRepository
 import ec.edu.puce.obrastock.domain.repository.InventarioRepository
 import ec.edu.puce.obrastock.domain.repository.ObraRepository
@@ -32,6 +34,7 @@ import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -86,6 +89,29 @@ class RegistroViewModelTest {
         override suspend fun cerrarSesion() = Unit
     }
 
+    private val creados = mutableListOf<Pair<Material, Double>>()
+
+    private val admin = object : AdminRepository {
+        override suspend fun listarUsuarios() = Result.success(emptyList<Usuario>())
+        override suspend fun cambiarRol(usuarioId: String, rol: Rol) = Result.success(Unit)
+        override suspend fun listarObras() = Result.success(listOf(obra))
+        override suspend fun crearObra(nombre: String, ubicacion: String) = Result.success(obra)
+        override suspend fun actualizarObra(obra: Obra) = Result.success(Unit)
+        override suspend fun eliminarObra(obraId: Long) = Result.success(Unit)
+        override suspend fun listarMiembros(obraId: Long) = Result.success(emptyList<MiembroObra>())
+        override suspend fun agregarMiembro(obraId: Long, usuarioId: String) = Result.success(Unit)
+        override suspend fun quitarMiembro(obraId: Long, usuarioId: String) = Result.success(Unit)
+        override suspend fun listarCatalogo() = Result.success(emptyList<Material>())
+        override suspend fun crearMaterial(material: Material) = Result.success(material.copy(id = 99))
+        override suspend fun actualizarMaterial(material: Material) = Result.success(Unit)
+        override suspend fun listarMaterialesDeObra(obraId: Long) = Result.success(emptyList<Pair<Material, Double>>())
+        override suspend fun asignarMaterial(obraId: Long, materialId: Long, minimo: Double): Result<Unit> {
+            creados += Material(materialId, "", "", "") to minimo
+            return Result.success(Unit)
+        }
+        override suspend fun quitarMaterial(obraId: Long, materialId: Long) = Result.success(Unit)
+    }
+
     private val sincronizacion = object : SincronizacionRepository {
         override suspend fun sincronizar() = Result.success(ResultadoSincronizacion(0, 0, 0))
         override suspend fun obtenerPrecioReferencia(materialId: Long) =
@@ -103,6 +129,7 @@ class RegistroViewModelTest {
         inventarioRepository = inventario,
         authRepository = auth,
         sincronizacion = sincronizacion,
+        admin = admin,
         registrarMovimiento = RegistrarMovimientoUseCase(inventario),
         extraerDatosFactura = ExtraerDatosFacturaUseCase(ZoneOffset.UTC)
     )
@@ -218,13 +245,35 @@ class RegistroViewModelTest {
     }
 
     @Test
-    fun `el maestro de obra solo puede registrar consumos`() = runTest {
+    fun `el maestro de obra registra compras y consumos pero no crea materiales`() = runTest {
         usuario.value = bodeguero.copy(rol = Rol.MAESTRO_OBRA)
         val vm = crearViewModel()
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { vm.uiState.collect {} }
         vm.onTipoChange(TipoMovimiento.COMPRA)
         val estado = vm.uiState.first { it.usuario != null }
-        assertEquals(TipoMovimiento.CONSUMO, estado.formulario.tipo)
-        assertEquals(listOf(TipoMovimiento.CONSUMO), estado.tiposPermitidos)
+        assertEquals(TipoMovimiento.COMPRA, estado.formulario.tipo)
+        assertEquals(listOf(TipoMovimiento.COMPRA, TipoMovimiento.CONSUMO), estado.tiposPermitidos)
+        assertFalse(estado.puedeCrearMaterial)
+    }
+
+    @Test
+    fun `el administrador agrega un material nuevo y queda elegido`() = runTest {
+        usuario.value = bodeguero.copy(rol = Rol.ADMINISTRADOR)
+        val vm = crearViewModel()
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { vm.uiState.collect {} }
+        assertTrue(vm.uiState.first { it.usuario != null }.puedeCrearMaterial)
+
+        vm.crearMaterial(Material(0, "Malla electrosoldada", "Acero", "u"), minimo = 10.0)
+
+        assertEquals(listOf(99L to 10.0), creados.map { it.first.id to it.second })
+        assertEquals(99L, vm.uiState.first { it.formulario.materialId == 99L }.formulario.materialId)
+        assertEquals("Malla electrosoldada agregado al catálogo y a esta obra", vm.aviso.value)
+    }
+
+    @Test
+    fun `el bodeguero tambien puede agregar materiales`() = runTest {
+        val vm = crearViewModel()
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { vm.uiState.collect {} }
+        assertTrue(vm.uiState.first { it.usuario != null }.puedeCrearMaterial)
     }
 }
