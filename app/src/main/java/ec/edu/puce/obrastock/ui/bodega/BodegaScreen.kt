@@ -50,6 +50,8 @@ import androidx.compose.material.icons.outlined.Inventory2
 import androidx.compose.material.icons.outlined.SearchOff
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.outlined.Warehouse
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -91,7 +93,6 @@ import ec.edu.puce.obrastock.ui.common.CargandoPantalla
 import ec.edu.puce.obrastock.ui.common.ChipPildora
 import ec.edu.puce.obrastock.ui.common.Encabezado
 import ec.edu.puce.obrastock.ui.common.EstadoVacio
-import ec.edu.puce.obrastock.ui.common.TarjetaContorno
 import ec.edu.puce.obrastock.ui.common.UiState
 import ec.edu.puce.obrastock.ui.common.cifras
 import ec.edu.puce.obrastock.ui.common.formatearCantidad
@@ -506,8 +507,9 @@ private fun ContenidoBodega(
             } else {
                 LazyColumn(
                     // Espacio inferior para que el botón + no tape la última tarjeta
-                    contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 2.dp, bottom = 100.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                    // Las tarjetas traen su margen de 8.dp: el contenedor usa menos espacio
+                    contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = 0.dp, bottom = 100.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
                     modifier = Modifier.fillMaxSize()
                 ) {
                     items(
@@ -531,7 +533,19 @@ fun TarjetaMaterial(
     modifier: Modifier = Modifier
 ) {
     val c = MaterialTheme.colorScheme
-    TarjetaContorno(modifier = modifier.fillMaxWidth(), alerta = item.stockBajo, onClick = onClick) {
+    // Caso 4: tarjeta semántica de Material 3. Sin colores fijos: fondo, forma
+    // y textos salen de los roles del tema y se adaptan al color dinámico.
+    Card(
+        onClick = onClick,
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(8.dp),                 // margen perimetral obligatorio
+        shape = MaterialTheme.shapes.medium, // bordes redondeados del tema
+        colors = CardDefaults.cardColors(
+            containerColor = MaterialTheme.colorScheme.surfaceVariant,
+            contentColor = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+    ) {
         Row(
             modifier = Modifier.padding(horizontal = 16.dp, vertical = 16.dp),
             verticalAlignment = Alignment.CenterVertically
@@ -539,14 +553,18 @@ fun TarjetaMaterial(
             AvatarInicial(item.material.nombre, alerta = item.stockBajo)
             Spacer(Modifier.width(16.dp))
             Column(Modifier.weight(1f)) {
-                Text(item.material.nombre, style = MaterialTheme.typography.titleMedium)
+                Text(
+                    item.material.nombre,
+                    style = MaterialTheme.typography.titleMedium,
+                    color = c.onSurface
+                )
                 Spacer(Modifier.size(4.dp))
                 if (item.stockBajo) {
                     Text(
                         "Stock bajo",
                         style = MaterialTheme.typography.bodyMedium,
                         fontWeight = FontWeight.Bold,
-                        color = c.onTertiaryContainer
+                        color = c.error
                     )
                 } else {
                     Text(
@@ -559,7 +577,7 @@ fun TarjetaMaterial(
             Text(
                 text = "${formatearCantidad(item.existencias)} ${item.material.unidad}",
                 style = MaterialTheme.typography.titleMedium.cifras,
-                color = if (item.stockBajo) c.onTertiaryContainer else c.onSurface
+                color = if (item.stockBajo) c.error else c.onSurface
             )
         }
     }
