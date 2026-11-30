@@ -6,6 +6,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -26,10 +27,12 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.ReceiptLong
+import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.outlined.DocumentScanner
 import androidx.compose.material.icons.outlined.QrCodeScanner
-import androidx.compose.material.icons.automirrored.outlined.ReceiptLong
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.DropdownMenu
@@ -37,12 +40,13 @@ import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SuggestionChip
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -74,6 +78,7 @@ import ec.edu.puce.obrastock.domain.model.Obra
 import ec.edu.puce.obrastock.domain.model.Rol
 import ec.edu.puce.obrastock.domain.model.TipoMovimiento
 import ec.edu.puce.obrastock.domain.model.Usuario
+import ec.edu.puce.obrastock.ui.admin.DialogoMaterial
 import ec.edu.puce.obrastock.ui.common.AppViewModelFactory
 import ec.edu.puce.obrastock.ui.common.BotonOscuro
 import ec.edu.puce.obrastock.ui.common.BotonPrincipal
@@ -159,7 +164,8 @@ fun RegistroScreen(
         onCostoChange = viewModel::onCostoChange,
         onProveedorChange = viewModel::onProveedorChange,
         onFechaChange = viewModel::onFechaChange,
-        onGuardar = viewModel::guardar
+        onGuardar = viewModel::guardar,
+        onCrearMaterial = viewModel::crearMaterial
     )
 }
 
@@ -186,9 +192,12 @@ fun RegistroContent(
     onFechaChange: (Long) -> Unit,
     onGuardar: () -> Unit,
     modifier: Modifier = Modifier,
+    onCrearMaterial: (Material, Double) -> Unit = { _, _ -> },
     mostrarCamaraReal: Boolean = true
 ) {
     val esCompra = state.formulario.tipo == TipoMovimiento.COMPRA
+    // El diálogo de material nuevo se recuerda al rotar
+    var creandoMaterial by rememberSaveable { mutableStateOf(false) }
 
     Scaffold(
         modifier = modifier,
@@ -200,8 +209,14 @@ fun RegistroContent(
             EstadoVacio(
                 icono = Icons.AutoMirrored.Outlined.ReceiptLong,
                 titulo = "Nada que registrar todavía",
-                mensaje = "Primero debe existir una obra con materiales en su bodega.",
-                modifier = Modifier.padding(innerPadding)
+                mensaje = when {
+                    state.obra == null -> "Primero el administrador debe crear una obra y asignarte a ella."
+                    state.puedeCrearMaterial -> "Esta obra aún no tiene materiales. Agrega el primero."
+                    else -> "Esta obra aún no tiene materiales. Pide al administrador o al bodeguero que los agregue."
+                },
+                modifier = Modifier.padding(innerPadding),
+                accion = if (state.obra != null && state.puedeCrearMaterial) "Agregar material" else null,
+                onAccion = { creandoMaterial = true }
             )
             return@Scaffold
         }
@@ -232,51 +247,10 @@ fun RegistroContent(
                     .fillMaxWidth()
             ) {
                 Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    if (esCompra) {
-                        TituloSeccion(if (state.formulario.textoFactura != null) "Datos extraídos" else "Datos de la factura")
-                        CampoFila(
-                            etiqueta = "Proveedor",
-                            valor = proveedor,
-                            onValorChange = onProveedorChange,
-                            marcador = "Nombre del proveedor",
-                            error = state.errores.proveedor,
-                            teclado = KeyboardOptions(capitalization = KeyboardCapitalization.Words, imeAction = ImeAction.Next)
-                        )
-                        CampoFecha(state.formulario.fecha, onFechaChange)
-                        CampoFila(
-                            etiqueta = "Total",
-                            valor = costoTotal,
-                            onValorChange = onCostoChange,
-                            prefijo = "$ ",
-                            marcador = "0,00",
-                            error = state.errores.costo,
-                            teclado = KeyboardOptions(keyboardType = KeyboardType.Decimal, imeAction = ImeAction.Next)
-                        )
-                        Spacer(Modifier.height(10.dp))
-                        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-                        Spacer(Modifier.height(6.dp))
-                    }
-                    TituloSeccion("Material")
-                    SelectorMaterial(state.materiales, state.materialSeleccionado, state.errores.material, onMaterialChange)
-                    CampoFila(
-                        etiqueta = "Cantidad",
-                        valor = cantidad,
-                        onValorChange = onCantidadChange,
-                        marcador = "0",
-                        sufijo = state.materialSeleccionado?.material?.unidad,
-                        error = state.errores.cantidad,
-                        teclado = KeyboardOptions(keyboardType = KeyboardType.Decimal, imeAction = ImeAction.Done)
-                    )
-                    state.materialSeleccionado?.let {
-                        Text(
-                            "En bodega: ${formatearCantidad(it.existencias)} ${it.material.unidad}",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-                    if (!esCompra) CampoFecha(state.formulario.fecha, onFechaChange)
+                    if (state.creandoMaterial) LinearProgressIndicator(Modifier.fillMaxWidth())
 
-                    Spacer(Modifier.height(12.dp))
+                    // 1. Primero la decisión que cambia el resto del formulario
+                    TituloSeccion("¿Qué vas a registrar?")
                     SelectorPildoras(
                         opciones = listOf("Compra", "Consumo"),
                         seleccionada = if (esCompra) 0 else 1,
@@ -286,16 +260,75 @@ fun RegistroContent(
                             TipoMovimiento.CONSUMO in state.tiposPermitidos
                         )
                     )
-                    if (TipoMovimiento.COMPRA !in state.tiposPermitidos) {
-                        Text(
-                            "Como ${state.usuario?.rol?.etiqueta?.lowercase()} solo registras consumos.",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
+                    Text(
+                        when {
+                            TipoMovimiento.COMPRA !in state.tiposPermitidos ->
+                                "Como ${state.usuario?.rol?.etiqueta?.lowercase()} solo registras consumos."
+                            esCompra -> "Compra: entra material a la bodega con su factura."
+                            else -> "Consumo: sale material de la bodega para usarlo en la obra."
+                        },
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
                     state.errores.tipo?.let {
                         Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
                     }
+                    Separador()
+
+                    // 2. Qué material y cuánto
+                    TituloSeccion("Material")
+                    SelectorMaterial(
+                        materiales = state.materiales,
+                        seleccionado = state.materialSeleccionado,
+                        error = state.errores.material,
+                        puedeCrear = state.puedeCrearMaterial,
+                        onMaterialChange = onMaterialChange,
+                        onNuevo = { creandoMaterial = true }
+                    )
+                    CampoFila(
+                        etiqueta = "Cantidad",
+                        valor = cantidad,
+                        onValorChange = onCantidadChange,
+                        marcador = "0",
+                        sufijo = state.materialSeleccionado?.material?.unidad,
+                        error = state.errores.cantidad,
+                        teclado = KeyboardOptions(keyboardType = KeyboardType.Decimal, imeAction = ImeAction.Next)
+                    )
+                    Text(
+                        state.materialSeleccionado?.let { "En bodega: ${formatearCantidad(it.existencias)} ${it.material.unidad}" }
+                            ?: if (state.puedeCrearMaterial) "¿No está en la lista? Elige «Agregar material nuevo»."
+                            else "¿No está en la lista? Pide al administrador o al bodeguero que lo agregue.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+
+                    // 3. Solo en una compra: a quién, cuándo y cuánto se pagó
+                    if (esCompra) {
+                        Separador()
+                        TituloSeccion(if (state.formulario.textoFactura != null) "Datos leídos de la factura" else "Datos de la factura")
+                        CampoFila(
+                            etiqueta = "Proveedor",
+                            valor = proveedor,
+                            onValorChange = onProveedorChange,
+                            marcador = "Nombre del proveedor",
+                            error = state.errores.proveedor,
+                            teclado = KeyboardOptions(capitalization = KeyboardCapitalization.Words, imeAction = ImeAction.Next)
+                        )
+                        SugerenciasProveedor(state.proveedoresRecientes, proveedor, onProveedorChange)
+                        CampoFecha(state.formulario.fecha, onFechaChange)
+                        CampoFila(
+                            etiqueta = "Total pagado",
+                            valor = costoTotal,
+                            onValorChange = onCostoChange,
+                            prefijo = "$ ",
+                            marcador = "0,00",
+                            error = state.errores.costo,
+                            teclado = KeyboardOptions(keyboardType = KeyboardType.Decimal, imeAction = ImeAction.Done)
+                        )
+                    } else {
+                        CampoFecha(state.formulario.fecha, onFechaChange)
+                    }
+
                     Spacer(Modifier.height(8.dp))
                     BotonOscuro(
                         texto = "Confirmar y guardar",
@@ -305,6 +338,56 @@ fun RegistroContent(
                     )
                 }
             }
+        }
+    }
+
+    if (creandoMaterial) {
+        DialogoMaterial(
+            material = null,
+            onGuardar = {},
+            onCerrar = { creandoMaterial = false },
+            nombreObra = state.obra?.nombre,
+            onGuardarEnObra = { material, minimo ->
+                onCrearMaterial(material, minimo)
+                creandoMaterial = false
+            }
+        )
+    }
+}
+
+@Composable
+private fun Separador() {
+    Spacer(Modifier.height(8.dp))
+    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+    Spacer(Modifier.height(4.dp))
+}
+
+/**
+ * Proveedores usados antes en la obra (reconocer en lugar de recordar, H6).
+ * Un proveedor nuevo se crea simplemente escribiendo su nombre.
+ */
+@Composable
+private fun SugerenciasProveedor(recientes: List<String>, actual: String, onElegir: (String) -> Unit) {
+    val opciones = recientes.filter { !it.equals(actual.trim(), ignoreCase = true) }
+    if (opciones.isEmpty()) {
+        if (actual.isBlank()) {
+            Text(
+                "Escribe el nombre; si es nuevo, queda guardado con esta compra.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+        return
+    }
+    Text("Usados antes", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .horizontalScroll(rememberScrollState()),
+        horizontalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        opciones.forEach { p ->
+            SuggestionChip(onClick = { onElegir(p) }, label = { Text(p) })
         }
     }
 }
@@ -425,7 +508,9 @@ private fun SelectorMaterial(
     materiales: List<MaterialEnBodega>,
     seleccionado: MaterialEnBodega?,
     error: String?,
-    onMaterialChange: (Long) -> Unit
+    puedeCrear: Boolean,
+    onMaterialChange: (Long) -> Unit,
+    onNuevo: () -> Unit
 ) {
     var abierto by rememberSaveable { mutableStateOf(false) }
     Box {
@@ -454,6 +539,17 @@ private fun SelectorMaterial(
                     onClick = {
                         onMaterialChange(item.material.id)
                         abierto = false
+                    }
+                )
+            }
+            if (puedeCrear) {
+                HorizontalDivider()
+                DropdownMenuItem(
+                    leadingIcon = { Icon(Icons.Filled.Add, contentDescription = null, tint = MaterialTheme.colorScheme.primary) },
+                    text = { Text("Agregar material nuevo", color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.SemiBold) },
+                    onClick = {
+                        abierto = false
+                        onNuevo()
                     }
                 )
             }

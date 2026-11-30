@@ -4,6 +4,8 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import ec.edu.puce.obrastock.domain.model.DatosFactura
+import ec.edu.puce.obrastock.domain.model.Material
+import ec.edu.puce.obrastock.domain.repository.AdminRepository
 import ec.edu.puce.obrastock.domain.model.MaterialEnBodega
 import ec.edu.puce.obrastock.domain.model.Obra
 import ec.edu.puce.obrastock.domain.model.Permisos
@@ -51,6 +53,9 @@ data class RegistroUiState(
     val obra: Obra? = null,
     val usuario: Usuario? = null,
     val materiales: List<MaterialEnBodega> = emptyList(),
+    /** Proveedores ya usados en la obra: se sugieren para no escribirlos otra vez. */
+    val proveedoresRecientes: List<String> = emptyList(),
+    val creandoMaterial: Boolean = false,
     val formulario: FormularioRegistro = FormularioRegistro(),
     val errores: ErroresMovimiento = ErroresMovimiento(),
     val guardado: UiState<Long> = UiState.Idle
@@ -60,6 +65,10 @@ data class RegistroUiState(
 
     val tiposPermitidos: List<TipoMovimiento>
         get() = usuario?.let { Permisos.tiposPermitidos(it.rol) } ?: emptyList()
+
+    /** Administrador y bodeguero agregan materiales nuevos (el servidor lo exige con RLS). */
+    val puedeCrearMaterial: Boolean
+        get() = usuario?.let { Permisos.puedeCrearMaterial(it.rol) } == true
 }
 
 /**
@@ -75,6 +84,7 @@ class RegistroViewModel(
     inventarioRepository: InventarioRepository,
     authRepository: AuthRepository,
     private val sincronizacion: SincronizacionRepository,
+    private val admin: AdminRepository,
     private val registrarMovimiento: RegistrarMovimientoUseCase,
     private val extraerDatosFactura: ExtraerDatosFacturaUseCase
 ) : ViewModel() {
@@ -128,12 +138,28 @@ class RegistroViewModel(
         )
     }
 
-    private val datosBase = combine(obra, usuario, materiales) { o, u, lista -> Triple(o, u, lista) }
+    private val proveedores = obra.flatMapLatest { o ->
+        if (o == null) flowOf(emptyList()) else inventarioRepository.observarMovimientosDeObra(o.id)
+            .map { movimientos -> movimientos.mapNotNull { it.proveedor?.trim()?.takeIf(String::isNotEmpty) }.distinct().take(6) }
+            .flowOn(Dispatchers.Default)
+    }
+
+    private val creandoMaterial = MutableStateFlow(false)
+
+    private data class Base(
+        val obra: Obra?, val usuario: Usuario?, val materiales: List<MaterialEnBodega>,
+        val proveedores: List<String>, val creando: Boolean
+    )
+
+    private val datosBase = combine(obra, usuario, materiales, proveedores, creandoMaterial) { o, u, lista, prov, creando ->
+        Base(o, u, lista, prov, creando)
+    }
 
     val uiState: StateFlow<RegistroUiState> = combine(
         datosBase, formulario, combine(cantidad, costoTotal, proveedor) { a, b, c -> Triple(a, b, c) },
         intentoGuardar, guardado
-    ) { (o, u, lista), form, (cant, costo, prov), intento, estadoGuardado ->
+    ) { base, form, (cant, costo, prov), intento, estadoGuardado ->
+        val o = base.obra; val u = base.usuario; val lista = base.materiales
         // Un maestro de obra solo registra consumos: se corrige el tipo inicial
         val tipoValido = if (u != null && !Permisos.puedeRegistrar(u.rol, form.tipo)) TipoMovimiento.CONSUMO else form.tipo
         val f = form.copy(tipo = tipoValido)
@@ -141,6 +167,8 @@ class RegistroViewModel(
             obra = o,
             usuario = u,
             materiales = lista,
+            proveedoresRecientes = base.proveedores,
+            creandoMaterial = base.creando,
             formulario = f,
             errores = erroresVisibles(o, u, lista, f, cant, costo, prov, intento),
             guardado = estadoGuardado
@@ -201,6 +229,29 @@ class RegistroViewModel(
     }
 
     fun onAvisoMostrado() { _aviso.value = null }
+
+    /**
+     * Material que no existe todavía: lo crea en el catálogo (POST), lo asigna a la obra
+     * con su mínimo (upsert de Existencias), sincroniza Room y lo deja elegido en el formulario.
+     */
+    fun crearMaterial(material: Material, minimo: Double) {
+        val obraId = uiState.value.obra?.id ?: return
+        viewModelScope.launch {
+            creandoMaterial.value = true
+            val resultado = admin.crearMaterial(material).mapCatching { creado ->
+                admin.asignarMaterial(obraId, creado.id, minimo).getOrThrow()
+                sincronizacion.sincronizar().getOrThrow()
+                creado
+            }
+            creandoMaterial.value = false
+            resultado.onSuccess { creado ->
+                savedStateHandle[KEY_MATERIAL] = creado.id
+                _aviso.value = "${creado.nombre} agregado al catálogo y a esta obra"
+            }.onFailure { e ->
+                _aviso.value = e.message ?: "No se pudo agregar el material"
+            }
+        }
+    }
 
     fun guardar() {
         savedStateHandle[KEY_INTENTO] = true
