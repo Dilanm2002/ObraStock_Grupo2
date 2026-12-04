@@ -7,10 +7,13 @@ package ec.edu.puce.obrastock.domain.model
  */
 object Permisos {
 
-    fun puedeRegistrar(rol: Rol, tipo: TipoMovimiento): Boolean = when (rol) {
-        Rol.ADMINISTRADOR, Rol.BODEGUERO -> true
-        Rol.MAESTRO_OBRA -> tipo == TipoMovimiento.CONSUMO
-    }
+    /**
+     * Todos los roles registran compras y consumos: el administrador supervisa, el bodeguero
+     * recibe y entrega material y el maestro de obra "compra y usa material a diario"
+     * (perfiles de la presentación del proyecto).
+     */
+    @Suppress("UNUSED_PARAMETER")
+    fun puedeRegistrar(rol: Rol, tipo: TipoMovimiento): Boolean = true
 
     fun tiposPermitidos(rol: Rol): List<TipoMovimiento> =
         TipoMovimiento.entries.filter { puedeRegistrar(rol, it) }
@@ -18,6 +21,9 @@ object Permisos {
     fun puedeVerResumen(rol: Rol): Boolean = rol != Rol.MAESTRO_OBRA
 
     fun puedeAdministrar(rol: Rol): Boolean = rol == Rol.ADMINISTRADOR
+
+    /** Dar de alta un material nuevo en el catálogo y en la bodega de su obra. */
+    fun puedeCrearMaterial(rol: Rol): Boolean = rol == Rol.ADMINISTRADOR || rol == Rol.BODEGUERO
 
     fun puedeEliminarMovimiento(rol: Rol): Boolean = rol == Rol.ADMINISTRADOR
 }

@@ -75,9 +75,10 @@ class RegistrarMovimientoUseCaseTest {
     }
 
     @Test
-    fun `maestro de obra no puede registrar compras`() {
-        val resultado = useCase.validar(entrada(rol = Rol.MAESTRO_OBRA)) as ResultadoValidacion.Invalido
-        assertNotNull(resultado.errores.tipo)
+    fun `maestro de obra tambien registra compras`() {
+        // Según los perfiles del proyecto, el maestro "compra y usa material a diario"
+        val resultado = useCase.validar(entrada(rol = Rol.MAESTRO_OBRA))
+        assertTrue(resultado is ResultadoValidacion.Valido)
     }
 
     @Test
