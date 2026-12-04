@@ -1,0 +1,347 @@
+{
+  "formatVersion": 1,
+  "database": {
+    "version": 3,
+    "identityHash": "a67c4a07e446a5c39f090b2898ff812f",
+    "entities": [
+      {
+        "tableName": "Obras",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`OBR_IdLocal` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `OBR_Codigo` INTEGER NOT NULL, `OBR_Nombre` TEXT NOT NULL, `OBR_Ubicacion` TEXT NOT NULL)",
+        "fields": [
+          {
+            "fieldPath": "localId",
+            "columnName": "OBR_IdLocal",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "idRemoto",
+            "columnName": "OBR_Codigo",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "nombre",
+            "columnName": "OBR_Nombre",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "ubicacion",
+            "columnName": "OBR_Ubicacion",
+            "affinity": "TEXT",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": true,
+          "columnNames": [
+            "OBR_IdLocal"
+          ]
+        },
+        "indices": [
+          {
+            "name": "index_Obras_OBR_Codigo",
+            "unique": true,
+            "columnNames": [
+              "OBR_Codigo"
+            ],
+            "orders": [],
+            "createSql": "CREATE UNIQUE INDEX IF NOT EXISTS `index_Obras_OBR_Codigo` ON `${TABLE_NAME}` (`OBR_Codigo`)"
+          }
+        ]
+      },
+      {
+        "tableName": "Materiales",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`MAT_IdLocal` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `MAT_Codigo` INTEGER NOT NULL, `MAT_Nombre` TEXT NOT NULL, `MAT_Categoria` TEXT NOT NULL, `MAT_Unidad` TEXT NOT NULL, `MAT_PrecioRefCentavos` INTEGER, `MAT_CodigoBarras` TEXT)",
+        "fields": [
+          {
+            "fieldPath": "localId",
+            "columnName": "MAT_IdLocal",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "idRemoto",
+            "columnName": "MAT_Codigo",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "nombre",
+            "columnName": "MAT_Nombre",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "categoria",
+            "columnName": "MAT_Categoria",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "unidad",
+            "columnName": "MAT_Unidad",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "precioReferenciaCentavos",
+            "columnName": "MAT_PrecioRefCentavos",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "codigoBarras",
+            "columnName": "MAT_CodigoBarras",
+            "affinity": "TEXT"
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": true,
+          "columnNames": [
+            "MAT_IdLocal"
+          ]
+        },
+        "indices": [
+          {
+            "name": "index_Materiales_MAT_Codigo",
+            "unique": true,
+            "columnNames": [
+              "MAT_Codigo"
+            ],
+            "orders": [],
+            "createSql": "CREATE UNIQUE INDEX IF NOT EXISTS `index_Materiales_MAT_Codigo` ON `${TABLE_NAME}` (`MAT_Codigo`)"
+          },
+          {
+            "name": "index_Materiales_MAT_CodigoBarras",
+            "unique": false,
+            "columnNames": [
+              "MAT_CodigoBarras"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_Materiales_MAT_CodigoBarras` ON `${TABLE_NAME}` (`MAT_CodigoBarras`)"
+          }
+        ]
+      },
+      {
+        "tableName": "Existencias",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`EXI_IdLocal` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `OBR_Codigo` INTEGER NOT NULL, `MAT_Codigo` INTEGER NOT NULL, `EXI_Minimo` REAL NOT NULL, FOREIGN KEY(`OBR_Codigo`) REFERENCES `Obras`(`OBR_Codigo`) ON UPDATE NO ACTION ON DELETE CASCADE , FOREIGN KEY(`MAT_Codigo`) REFERENCES `Materiales`(`MAT_Codigo`) ON UPDATE NO ACTION ON DELETE CASCADE )",
+        "fields": [
+          {
+            "fieldPath": "localId",
+            "columnName": "EXI_IdLocal",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "obraId",
+            "columnName": "OBR_Codigo",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "materialId",
+            "columnName": "MAT_Codigo",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "minimo",
+            "columnName": "EXI_Minimo",
+            "affinity": "REAL",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": true,
+          "columnNames": [
+            "EXI_IdLocal"
+          ]
+        },
+        "indices": [
+          {
+            "name": "index_Existencias_OBR_Codigo_MAT_Codigo",
+            "unique": true,
+            "columnNames": [
+              "OBR_Codigo",
+              "MAT_Codigo"
+            ],
+            "orders": [],
+            "createSql": "CREATE UNIQUE INDEX IF NOT EXISTS `index_Existencias_OBR_Codigo_MAT_Codigo` ON `${TABLE_NAME}` (`OBR_Codigo`, `MAT_Codigo`)"
+          },
+          {
+            "name": "index_Existencias_MAT_Codigo",
+            "unique": false,
+            "columnNames": [
+              "MAT_Codigo"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_Existencias_MAT_Codigo` ON `${TABLE_NAME}` (`MAT_Codigo`)"
+          }
+        ],
+        "foreignKeys": [
+          {
+            "table": "Obras",
+            "onDelete": "CASCADE",
+            "onUpdate": "NO ACTION",
+            "columns": [
+              "OBR_Codigo"
+            ],
+            "referencedColumns": [
+              "OBR_Codigo"
+            ]
+          },
+          {
+            "table": "Materiales",
+            "onDelete": "CASCADE",
+            "onUpdate": "NO ACTION",
+            "columns": [
+              "MAT_Codigo"
+            ],
+            "referencedColumns": [
+              "MAT_Codigo"
+            ]
+          }
+        ]
+      },
+      {
+        "tableName": "Movimientos",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`MOV_IdLocal` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `MOV_Codigo` TEXT NOT NULL, `OBR_Codigo` INTEGER NOT NULL, `MAT_Codigo` INTEGER NOT NULL, `MOV_Tipo` TEXT NOT NULL, `MOV_Cantidad` REAL NOT NULL, `MOV_CostoTotalCentavos` INTEGER, `MOV_Proveedor` TEXT, `MOV_Fecha` INTEGER NOT NULL, `MOV_TextoFactura` TEXT, `USU_Codigo` TEXT NOT NULL, `MOV_Sincronizado` INTEGER NOT NULL, FOREIGN KEY(`OBR_Codigo`) REFERENCES `Obras`(`OBR_Codigo`) ON UPDATE NO ACTION ON DELETE CASCADE , FOREIGN KEY(`MAT_Codigo`) REFERENCES `Materiales`(`MAT_Codigo`) ON UPDATE NO ACTION ON DELETE CASCADE )",
+        "fields": [
+          {
+            "fieldPath": "localId",
+            "columnName": "MOV_IdLocal",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "uuid",
+            "columnName": "MOV_Codigo",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "obraId",
+            "columnName": "OBR_Codigo",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "materialId",
+            "columnName": "MAT_Codigo",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "tipo",
+            "columnName": "MOV_Tipo",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "cantidad",
+            "columnName": "MOV_Cantidad",
+            "affinity": "REAL",
+            "notNull": true
+          },
+          {
+            "fieldPath": "costoTotalCentavos",
+            "columnName": "MOV_CostoTotalCentavos",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "proveedor",
+            "columnName": "MOV_Proveedor",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "fecha",
+            "columnName": "MOV_Fecha",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "textoFactura",
+            "columnName": "MOV_TextoFactura",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "registradoPor",
+            "columnName": "USU_Codigo",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "sincronizado",
+            "columnName": "MOV_Sincronizado",
+            "affinity": "INTEGER",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": true,
+          "columnNames": [
+            "MOV_IdLocal"
+          ]
+        },
+        "indices": [
+          {
+            "name": "index_Movimientos_MOV_Codigo",
+            "unique": true,
+            "columnNames": [
+              "MOV_Codigo"
+            ],
+            "orders": [],
+            "createSql": "CREATE UNIQUE INDEX IF NOT EXISTS `index_Movimientos_MOV_Codigo` ON `${TABLE_NAME}` (`MOV_Codigo`)"
+          },
+          {
+            "name": "index_Movimientos_OBR_Codigo",
+            "unique": false,
+            "columnNames": [
+              "OBR_Codigo"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_Movimientos_OBR_Codigo` ON `${TABLE_NAME}` (`OBR_Codigo`)"
+          },
+          {
+            "name": "index_Movimientos_MAT_Codigo",
+            "unique": false,
+            "columnNames": [
+              "MAT_Codigo"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_Movimientos_MAT_Codigo` ON `${TABLE_NAME}` (`MAT_Codigo`)"
+          }
+        ],
+        "foreignKeys": [
+          {
+            "table": "Obras",
+            "onDelete": "CASCADE",
+            "onUpdate": "NO ACTION",
+            "columns": [
+              "OBR_Codigo"
+            ],
+            "referencedColumns": [
+              "OBR_Codigo"
+            ]
+          },
+          {
+            "table": "Materiales",
+            "onDelete": "CASCADE",
+            "onUpdate": "NO ACTION",
+            "columns": [
+              "MAT_Codigo"
+            ],
+            "referencedColumns": [
+              "MAT_Codigo"
+            ]
+          }
+        ]
+      }
+    ],
+    "setupQueries": [
+      "CREATE TABLE IF NOT EXISTS room_master_table (id INTEGER PRIMARY KEY,identity_hash TEXT)",
+      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, 'a67c4a07e446a5c39f090b2898ff812f')"
+    ]
+  }
+}
