@@ -38,7 +38,7 @@ object AppViewModelFactory {
         initializer {
             RegistroViewModel(
                 createSavedStateHandle(), c.obraRepository, c.inventarioRepository, c.authRepository,
-                c.sincronizacionRepository, c.registrarMovimiento, c.extraerDatosFactura
+                c.sincronizacionRepository, c.adminRepository, c.registrarMovimiento, c.extraerDatosFactura
             )
         }
         initializer {
