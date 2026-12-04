@@ -58,3 +58,13 @@ NEON_DATA_API_URL=https://ep-fragrant-star-bbierp78.apirest.c-15.us-east-1.aws.n
 
 El grupo tiene una cuenta por rol (Administrador, Bodeguero y Maestro de obra) para la demostración.
 Sus contraseñas se comparten por privado: el repositorio es público.
+
+## Datos de ejemplo (opcional)
+
+`servidor/datos_ejemplo.sql` carga datos realistas para demostrar la app:
+
+- 18 materiales con precios de referencia de Quito.
+- Dos obras más: Edificio Mirador Cumbayá, asignada al bodeguero, y Casa Familia Andrade, que solo ve el administrador.
+- Unos 220 movimientos entre septiembre y noviembre de 2026. Las compras tienen proveedor y número de factura.
+
+Necesita que las tres cuentas de prueba ya existan. Pégalo en el SQL Editor de Neon y ejecútalo. Se puede correr varias veces sin duplicar datos.
