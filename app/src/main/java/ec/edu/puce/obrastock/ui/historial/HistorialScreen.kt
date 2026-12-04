@@ -82,6 +82,12 @@ fun HistorialScreen(
     viewModel: HistorialViewModel = viewModel(factory = AppViewModelFactory.Factory)
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
+    HistorialContent(state = state, onVolver = onVolver)
+}
+
+/** Vista Stateless: lista agrupada por día con LazyColumn (llaves estables por uuid). */
+@Composable
+fun HistorialContent(state: HistorialUiState, onVolver: () -> Unit) {
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
         topBar = {
