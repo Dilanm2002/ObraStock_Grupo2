@@ -83,4 +83,18 @@ La persona siempre confirma o corrige antes de guardar.
 
 ## Pruebas
 
-`./gradlew testDebugUnitTest` — validación del registro por rol y extracción de datos de facturas.
+**Unitarias (JVM, sin emulador)** — `./gradlew testDebugUnitTest` (27 pruebas)
+
+| Clase | Qué comprueba |
+|---|---|
+| `RegistroViewModelTest` | El formulario sobrevive a la muerte del proceso (`SavedStateHandle`), validación en tiempo real, guardado offline + sincronización programada, datos leídos por la IA, código de barras y permisos por rol |
+| `ObraStockApiTest` | Contrato REST con MockWebServer: GET, POST, PUT y DELETE, filtros de PostgREST, JSON con seudónimos de tabla y traducción de errores (401, 403, sin conexión) |
+| `RegistrarMovimientoUseCaseTest` | Reglas de negocio del registro (`toDoubleOrNull`, existencias, rol) |
+| `ExtraerDatosFacturaUseCaseTest` | Lectura de proveedor, fecha y total de facturas del SRI |
+
+**Instrumentadas (en el emulador)** — `./gradlew connectedDebugAndroidTest` (6 pruebas)
+
+| Clase | Qué comprueba |
+|---|---|
+| `DaosTest` | Room real: llaves autogeneradas, `Flow` reactivo, existencias = compras − consumos, sincronización offline-first |
+| `IaEnDispositivoTest` | Modelos reales de ML Kit sin internet: OCR de una factura (`assets/factura_prueba.png`) y lectura del EAN-13 `7861234500017` |
