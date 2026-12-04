@@ -38,8 +38,14 @@ class NeonClient(private val sesion: SesionStore) {
     private val urlAuth = BuildConfig.NEON_AUTH_URL.trimEnd('/')
     private val urlDatos = BuildConfig.NEON_DATA_API_URL.trimEnd('/')
 
+    // En debug registra también el cuerpo (para ver el motivo exacto de un error del servidor),
+    // pero nunca el token ni la cookie de sesión
     private val registro = HttpLoggingInterceptor().apply {
-        level = if (BuildConfig.DEBUG) HttpLoggingInterceptor.Level.BASIC else HttpLoggingInterceptor.Level.NONE
+        level = if (BuildConfig.DEBUG) HttpLoggingInterceptor.Level.BODY else HttpLoggingInterceptor.Level.NONE
+        redactHeader("Authorization")
+        redactHeader("Cookie")
+        redactHeader("Set-Cookie")
+        redactHeader("set-auth-jwt")
     }
 
     /** Neon Auth exige una cabecera Origin; "Allow Localhost" está activo en la consola. */
@@ -102,7 +108,17 @@ class NeonClient(private val sesion: SesionStore) {
             if (tokens != null && tokens.expiraEn - ahora < 60) {
                 tokens = renovar(tokens) ?: tokens
             }
-            return chain.proceed(conToken(chain.request(), tokens?.acceso))
+            val respuesta = chain.proceed(conToken(chain.request(), tokens?.acceso))
+            // Un JWT recién vencido puede llegar como 403: se renueva una vez y se repite.
+            // Si el 403 es un permiso real (RLS), el reintento vuelve a fallar y se informa.
+            if (respuesta.code == 403 && tokens != null) {
+                val nuevos = renovar(tokens)
+                if (nuevos != null && nuevos.acceso != tokens.acceso) {
+                    respuesta.close()
+                    return chain.proceed(conToken(chain.request(), nuevos.acceso))
+                }
+            }
+            return respuesta
         }
     }
 
