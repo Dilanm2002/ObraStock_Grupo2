@@ -12,6 +12,7 @@ import ec.edu.puce.obrastock.data.mapper.aPrecioReferencia
 import ec.edu.puce.obrastock.data.remote.ErrorRemoto
 import ec.edu.puce.obrastock.data.remote.Filtro
 import ec.edu.puce.obrastock.data.remote.ObraStockApi
+import ec.edu.puce.obrastock.data.remote.dto.ObraDto
 import ec.edu.puce.obrastock.data.remote.llamarApi
 import ec.edu.puce.obrastock.data.sync.ProgramadorSincronizacion
 import ec.edu.puce.obrastock.domain.model.Movimiento
@@ -20,6 +21,7 @@ import ec.edu.puce.obrastock.domain.model.ResultadoSincronizacion
 import ec.edu.puce.obrastock.domain.repository.SincronizacionRepository
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import retrofit2.HttpException
@@ -54,7 +56,7 @@ class SincronizacionRepositoryImpl(
 
             val enviados = enviarPendientes()
 
-            val obras = api.listarObras()
+            val obras = obrasConfirmadas()
             obraDao.reemplazar(obras.map { it.aEntidad() })
             materialDao.guardar(api.listarMateriales().map { it.aEntidad() })
 
@@ -69,6 +71,23 @@ class SincronizacionRepositoryImpl(
             }
             ResultadoSincronizacion(enviados = enviados, obras = obras.size, movimientosRecibidos = recibidos)
         }
+    }
+
+    /**
+     * Obras visibles para el usuario. Si el servidor responde una lista vacía pero el
+     * teléfono tiene obras guardadas, puede ser un fallo momentáneo (por ejemplo, justo
+     * mientras se actualizan los datos): se vuelve a preguntar antes de borrarlas.
+     * Solo si el servidor confirma la lista vacía se quitan (el admin lo desasignó).
+     */
+    private suspend fun obrasConfirmadas(): List<ObraDto> {
+        val primera = api.listarObras()
+        if (primera.isNotEmpty() || obraDao.idsRemotos().isEmpty()) return primera
+        repeat(REINTENTOS_LISTA_VACIA) {
+            delay(ESPERA_REINTENTO_MS)
+            val otra = api.listarObras()
+            if (otra.isNotEmpty()) return otra
+        }
+        return primera
     }
 
     /**
@@ -114,4 +133,9 @@ class SincronizacionRepositoryImpl(
     }
 
     override fun programarSincronizacion() = programador.programar()
+
+    private companion object {
+        const val REINTENTOS_LISTA_VACIA = 2
+        const val ESPERA_REINTENTO_MS = 1_500L
+    }
 }
