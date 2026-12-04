@@ -69,6 +69,7 @@ import ec.edu.puce.obrastock.ui.common.EstadoVacio
 import ec.edu.puce.obrastock.ui.common.TarjetaContorno
 import ec.edu.puce.obrastock.ui.common.TituloSeccion
 import ec.edu.puce.obrastock.ui.common.UiState
+import ec.edu.puce.obrastock.ui.common.formatearFechaHoraIso
 import ec.edu.puce.obrastock.ui.common.cifras
 import ec.edu.puce.obrastock.ui.common.formatearCantidad
 import ec.edu.puce.obrastock.ui.common.formatearDinero
@@ -264,7 +265,7 @@ private fun TarjetaPrecioRemoto(item: MaterialEnBodega, precio: UiState<PrecioRe
                             precio.datos.precioCentavos?.let { formatearDinero(it) + " / ${item.material.unidad}" } ?: "Sin precio",
                             style = MaterialTheme.typography.titleMedium.cifras
                         )
-                        Text("Actualizado del servidor · ${precio.datos.actualizado}", style = MaterialTheme.typography.bodySmall, color = c.onSurfaceVariant)
+                        Text("Actualizado en el servidor: ${formatearFechaHoraIso(precio.datos.actualizado)}", style = MaterialTheme.typography.bodySmall, color = c.onSurfaceVariant)
                     }
                     is UiState.Error -> Text(precio.mensaje, style = MaterialTheme.typography.bodySmall, color = c.error)
                 }

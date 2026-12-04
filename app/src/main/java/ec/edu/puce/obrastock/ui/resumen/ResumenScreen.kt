@@ -212,7 +212,7 @@ private fun DetalleResumen(
                 TarjetaTotal("Saldo", resumen.saldoCentavos, Modifier.weight(1f), resaltada = true)
             }
         }
-        item(key = "titulo") { TituloSeccion("Por material", Modifier.padding(top = 8.dp)) }
+        item(key = "titulo") { TituloSeccion("Comprado por material", Modifier.padding(top = 8.dp)) }
         items(resumen.porMaterial, key = { it.materialId }) { gasto ->
             FilaGasto(gasto, progreso = gasto.compradoCentavos.toFloat() / maximo)
         }
@@ -254,7 +254,21 @@ private fun FilaGasto(gasto: GastoPorMaterial, progreso: Float) {
     val c = MaterialTheme.colorScheme
     Row(verticalAlignment = Alignment.Bottom) {
         Column(Modifier.weight(1f)) {
-            Text(gasto.nombre, style = MaterialTheme.typography.titleSmall)
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(gasto.nombre, style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f, fill = false))
+                if (gasto.stockBajo) {
+                    Spacer(Modifier.width(8.dp))
+                    // La barra ámbar se explica con texto: el color nunca es la única señal
+                    Text(
+                        "Stock bajo",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = c.onTertiaryContainer,
+                        modifier = Modifier
+                            .background(c.tertiaryContainer, CircleShape)
+                            .padding(horizontal = 8.dp, vertical = 2.dp)
+                    )
+                }
+            }
             Spacer(Modifier.height(8.dp))
             Box(
                 Modifier
@@ -271,6 +285,12 @@ private fun FilaGasto(gasto: GastoPorMaterial, progreso: Float) {
                         .background(if (gasto.stockBajo) c.tertiary else c.primary)
                 )
             }
+            Spacer(Modifier.height(4.dp))
+            Text(
+                "Usado ${formatearDineroCorto(gasto.usadoCentavos)} de lo comprado",
+                style = MaterialTheme.typography.bodySmall,
+                color = c.onSurfaceVariant
+            )
         }
         Spacer(Modifier.width(16.dp))
         Text(
